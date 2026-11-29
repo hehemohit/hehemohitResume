@@ -293,7 +293,7 @@ export default function MohitJangidScreen() {
   const workRef = useRef<HTMLElement | null>(null);
   const [scrollP, setScrollP] = useState<number>(0);
   const [workEntered, setWorkEntered] = useState<boolean>(false);
-  const [soundEnabled, setSoundEnabled] = useState<boolean>(false);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [selectedCase, setSelectedCase] = useState<CaseStudy | null>(null);
   const [modalTab, setModalTab] = useState<"preview" | "brief">("preview");
   const [originRect, setOriginRect] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
@@ -303,6 +303,8 @@ export default function MohitJangidScreen() {
   const [orbitAngle, setOrbitAngle] = useState<number>(0);
   const [glitchSeed, setGlitchSeed] = useState<number>(0);
   const [mounted, setMounted] = useState<boolean>(false);
+  const [introP, setIntroP] = useState<number>(0);
+  const [introDone, setIntroDone] = useState<boolean>(false);
   const [segwayLabel, setSegwayLabel] = useState<string | null>(null);
   const [wipePhase, setWipePhase] = useState<"idle" | "enter" | "exit">("idle");
   const [wipeDark, setWipeDark] = useState<boolean>(true);
@@ -317,6 +319,11 @@ export default function MohitJangidScreen() {
   const [contactSubmitted, setContactSubmitted] = useState<boolean>(false);
   const [contactError, setContactError] = useState<boolean>(false);
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const ambientRef = useRef<{ gain: GainNode; oscs: OscillatorNode[] } | null>(null);
+  const soundEnabledRef = useRef<boolean>(true);
+  const introCueRef = useRef<number>(0);
+  const prevSectionRef = useRef<string>("HOME");
+  const lastSectionWhooshRef = useRef<number>(0);
   const lenisRef = useRef<Lenis | null>(null);
   const segwayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wheelVelRef = useRef<number>(0);
@@ -329,6 +336,271 @@ export default function MohitJangidScreen() {
     window.addEventListener("resize", checkMobile, { passive: true });
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
+
+  const getAudioCtx = (): AudioContext | null => {
+    if (typeof window === "undefined") return null;
+    try {
+      if (!audioCtxRef.current) {
+        const AudioCtor =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (!AudioCtor) return null;
+        audioCtxRef.current = new AudioCtor();
+      }
+      if (audioCtxRef.current.state === "suspended") {
+        audioCtxRef.current.resume().catch(() => {});
+      }
+      return audioCtxRef.current;
+    } catch {
+      return null;
+    }
+  };
+
+  const stopAmbientPad = () => {
+    const amb = ambientRef.current;
+    const ctx = audioCtxRef.current;
+    if (!amb || !ctx) return;
+    try {
+      amb.gain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.12);
+      setTimeout(() => {
+        amb.oscs.forEach((o) => {
+          try {
+            o.stop();
+          } catch {
+            // ignore
+          }
+        });
+      }, 350);
+    } catch {
+      // ignore
+    }
+    ambientRef.current = null;
+  };
+
+  const startAmbientPad = () => {
+    if (!soundEnabledRef.current || ambientRef.current) return;
+    const ctx = getAudioCtx();
+    if (!ctx || ctx.state === "suspended") return;
+    try {
+      const master = ctx.createGain();
+      master.gain.setValueAtTime(0.0001, ctx.currentTime);
+      master.gain.exponentialRampToValueAtTime(0.045, ctx.currentTime + 1.2);
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(320, ctx.currentTime);
+
+      const osc1 = ctx.createOscillator();
+      osc1.type = "sine";
+      osc1.frequency.setValueAtTime(55, ctx.currentTime); // A1 deep sub
+
+      const osc2 = ctx.createOscillator();
+      osc2.type = "triangle";
+      osc2.frequency.setValueAtTime(110, ctx.currentTime); // A2 warm body
+
+      const osc3 = ctx.createOscillator();
+      osc3.type = "sine";
+      osc3.frequency.setValueAtTime(164.81, ctx.currentTime); // E3 fifth shimmer
+
+      osc1.connect(filter);
+      osc2.connect(filter);
+      osc3.connect(filter);
+      filter.connect(master);
+      master.connect(ctx.destination);
+
+      osc1.start();
+      osc2.start();
+      osc3.start();
+      ambientRef.current = { gain: master, oscs: [osc1, osc2, osc3] };
+    } catch {
+      // ignore
+    }
+  };
+
+  const playWhoosh = (duration = 0.55, startFreq = 180, endFreq = 1500, peakGain = 0.14) => {
+    if (!soundEnabledRef.current) return;
+    const ctx = getAudioCtx();
+    if (!ctx || ctx.state === "suspended") return;
+    try {
+      const bufferSize = Math.floor(ctx.sampleRate * duration);
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.Q.setValueAtTime(2.2, ctx.currentTime);
+      filter.frequency.setValueAtTime(startFreq, ctx.currentTime);
+      filter.frequency.exponentialRampToValueAtTime(endFreq, ctx.currentTime + duration * 0.75);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.001, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(peakGain, ctx.currentTime + duration * 0.3);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      noise.start();
+      noise.stop(ctx.currentTime + duration);
+    } catch {
+      // ignore
+    }
+  };
+
+  const playBoom = () => {
+    if (!soundEnabledRef.current) return;
+    const ctx = getAudioCtx();
+    if (!ctx || ctx.state === "suspended") return;
+    try {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(125, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(36, ctx.currentTime + 0.38);
+      gain.gain.setValueAtTime(0.18, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.4);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.4);
+    } catch {
+      // ignore
+    }
+  };
+
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+    if (soundEnabled) {
+      startAmbientPad();
+    } else {
+      stopAmbientPad();
+    }
+  }, [soundEnabled]);
+
+  useEffect(() => {
+    const unlockAudio = () => {
+      if (!soundEnabledRef.current) return;
+      const ctx = getAudioCtx();
+      if (ctx) {
+        ctx.resume().then(() => {
+          startAmbientPad();
+        }).catch(() => {});
+      }
+    };
+    window.addEventListener("pointerdown", unlockAudio, { passive: true });
+    window.addEventListener("keydown", unlockAudio, { passive: true });
+    window.addEventListener("wheel", unlockAudio, { passive: true });
+    return () => {
+      window.removeEventListener("pointerdown", unlockAudio);
+      window.removeEventListener("keydown", unlockAudio);
+      window.removeEventListener("wheel", unlockAudio);
+      stopAmbientPad();
+    };
+  }, []);
+
+  // Starting cinematic loading sequence (4.8s, skippable anytime) with synced ambient, whoosh & boom cues
+  useEffect(() => {
+    if (introDone) return;
+    let raf = 0;
+    const duration = 4800;
+    const start = performance.now();
+    const triggerIntroCue = (freq: number, type: OscillatorType, dur: number, vol = 0.05) => {
+      if (!soundEnabledRef.current) return;
+      const ctx = getAudioCtx();
+      if (!ctx || ctx.state === "suspended") return;
+      try {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        gain.gain.setValueAtTime(vol, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + dur);
+      } catch {
+        // ignore
+      }
+    };
+
+    const step = (now: number) => {
+      const elapsed = now - start;
+      const p = Math.min(1, elapsed / duration);
+      setIntroP(p);
+
+      // Synced ambient + whoosh + letter + boom cues for each beat of the intro sequence
+      if (p >= 0.02 && introCueRef.current < 1) {
+        introCueRef.current = 1;
+        startAmbientPad();
+        playWhoosh(0.45, 160, 750, 0.09);
+      } else if (p >= 0.13 && introCueRef.current < 2) {
+        introCueRef.current = 2;
+        playWhoosh(0.55, 220, 1500, 0.14); // Box + dotted guides expand
+      } else if (p >= 0.34 && introCueRef.current < 3) {
+        introCueRef.current = 3;
+        triggerIntroCue(420, "sine", 0.09, 0.045);
+      } else if (p >= 0.37 && introCueRef.current < 4) {
+        introCueRef.current = 4;
+        triggerIntroCue(480, "sine", 0.09, 0.045);
+      } else if (p >= 0.4 && introCueRef.current < 5) {
+        introCueRef.current = 5;
+        triggerIntroCue(540, "sine", 0.09, 0.045);
+      } else if (p >= 0.43 && introCueRef.current < 6) {
+        introCueRef.current = 6;
+        triggerIntroCue(600, "sine", 0.09, 0.045);
+      } else if (p >= 0.46 && introCueRef.current < 7) {
+        introCueRef.current = 7;
+        triggerIntroCue(680, "sine", 0.11, 0.05);
+      } else if (p >= 0.49 && introCueRef.current < 8) {
+        introCueRef.current = 8;
+        playBoom(); // Sub-bass boom on scale-down punch
+      } else if (p >= 0.57 && introCueRef.current < 9) {
+        introCueRef.current = 9;
+        playWhoosh(0.65, 140, 1100, 0.13); // Silhouette rise whoosh
+      } else if (p >= 0.78 && introCueRef.current < 10) {
+        introCueRef.current = 10;
+        playWhoosh(0.6, 320, 2200, 0.15); // Hyper-speed orbit & Home blend whoosh
+      }
+
+      if (p < 1) {
+        raf = requestAnimationFrame(step);
+      } else {
+        setIntroDone(true);
+      }
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [introDone]);
+
+  // Play clean directional whoosh when scrolling into a new section
+  useEffect(() => {
+    if (!introDone) {
+      prevSectionRef.current = activeSection;
+      return;
+    }
+    if (activeSection === prevSectionRef.current) return;
+
+    const order = ["HOME", "AI ENGINEER", "PROJECTS", "EXPERIENCE", "SKILLS", "ABOUT", "CONTACT"];
+    const prevIdx = order.indexOf(prevSectionRef.current);
+    const nextIdx = order.indexOf(activeSection);
+    prevSectionRef.current = activeSection;
+
+    const now = performance.now();
+    if (now - lastSectionWhooshRef.current < 350) return;
+    lastSectionWhooshRef.current = now;
+
+    if (nextIdx > prevIdx) {
+      playWhoosh(0.42, 220, 1250, 0.085); // Scrolling down into new section
+    } else {
+      playWhoosh(0.36, 900, 260, 0.065); // Scrolling back up
+    }
+  }, [activeSection, introDone]);
 
   // Wheel impulse: scrolling down accelerates forward, scrolling up reverses rotation in opposite direction
   useEffect(() => {
@@ -461,24 +733,28 @@ export default function MohitJangidScreen() {
     };
   }, []);
 
-  // Pause Lenis background scroll + allow Escape to close expanded project view
+  // Pause Lenis background scroll during intro sequence or when fullscreen project view is open
   useEffect(() => {
-    if (selectedCase) {
+    if (selectedCase || !introDone) {
       lenisRef.current?.stop();
-      const onKeyDown = (e: KeyboardEvent) => {
-        if (e.key === "Escape") {
-          setModalExpanded(false);
-          setTimeout(() => {
-            setSelectedCase(null);
-            setOriginRect(null);
-          }, 420);
-        }
-      };
-      window.addEventListener("keydown", onKeyDown);
-      return () => window.removeEventListener("keydown", onKeyDown);
     } else {
       lenisRef.current?.start();
     }
+  }, [selectedCase, introDone]);
+
+  useEffect(() => {
+    if (!selectedCase) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setModalExpanded(false);
+        setTimeout(() => {
+          setSelectedCase(null);
+          setOriginRect(null);
+        }, 420);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, [selectedCase]);
 
   const openCaseFullscreen = (item: CaseStudy, sourceEl?: HTMLElement | null) => {
@@ -648,24 +924,24 @@ export default function MohitJangidScreen() {
       ? lerp(22, 24, toCreative)
       : lerp(24, 16, smoothstep(0.55, 0.75, scrollP))
     : scrollP < 0.55
-    ? lerp(0, 18, toCreative)
-    : lerp(18, 0, smoothstep(0.55, 0.75, scrollP));
+    ? lerp(0, 29, toCreative)
+    : lerp(29, 0, smoothstep(0.55, 0.75, scrollP));
 
   const silShiftY = isMobile
     ? scrollP < 0.55
       ? lerp(6, 10, toCreative)
       : lerp(10, 6, smoothstep(0.55, 0.78, scrollP))
     : scrollP < 0.55
-    ? lerp(14, 24, toCreative)
-    : lerp(24, 14, smoothstep(0.55, 0.78, scrollP));
+    ? lerp(14, 28, toCreative)
+    : lerp(28, 14, smoothstep(0.55, 0.78, scrollP));
 
   const silScale = isMobile
     ? scrollP < 0.55
       ? lerp(1, 0.86, toCreative)
       : lerp(0.86, 1.04, smoothstep(0.55, 0.78, scrollP))
     : scrollP < 0.55
-    ? lerp(1, 0.58, toCreative)
-    : lerp(0.58, 1.02, smoothstep(0.55, 0.78, scrollP));
+    ? lerp(1, 0.52, toCreative)
+    : lerp(0.52, 1.02, smoothstep(0.55, 0.78, scrollP));
 
   const portalRadius = lerp(0, 145, toPortal);
   const portalCenterX = 50 + silShiftX;
@@ -687,11 +963,370 @@ export default function MohitJangidScreen() {
     ? "03 / 08 — DISCIPLINE"
     : "02 / 08 — IDENTITY";
 
+  // Intro loading sequence keyframes with non-linear curves (0.0 -> 1.0)
+  const seg = (p: number, a: number, b: number) => clamp((p - a) / (b - a), 0, 1);
+  const easeOutExpo = (t: number) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
+  const easeInExpo = (t: number) => (t <= 0 ? 0 : Math.pow(2, 10 * (t - 1)));
+  const easeInOutQuart = (t: number) =>
+    t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2;
+  const easeOutBack = (t: number) => {
+    const c1 = 1.70158;
+    const c3 = c1 + 1;
+    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+  };
+
+  const introBoxExpand = easeOutExpo(seg(introP, 0.1, 0.27));
+  const introLightPhase =
+    easeInOutQuart(seg(introP, 0.2, 0.28)) * (1 - easeInExpo(seg(introP, 0.56, 0.63)));
+  const introDottedDraw = easeOutExpo(seg(introP, 0.25, 0.36));
+  const introHelloRise = easeInExpo(seg(introP, 0.54, 0.63));
+  // Boom scale-down punch once all letters land (0.48 -> 0.56)
+  const introHelloBoom =
+    introP < 0.48
+      ? lerp(1.04, 1.0, easeOutExpo(seg(introP, 0.26, 0.48)))
+      : lerp(1.0, 0.88, easeOutBack(seg(introP, 0.48, 0.56)));
+
+  const introDarkPhase = easeInOutQuart(seg(introP, 0.57, 0.65));
+  const introSilRise = easeOutExpo(seg(introP, 0.58, 0.74));
+  const introSidePanels =
+    easeOutExpo(seg(introP, 0.64, 0.74)) * (1 - easeInExpo(seg(introP, 0.84, 0.94)));
+  // Very slow orbit at first, then sudden hyper-acceleration before mixing into Home
+  const introOrbitT = seg(introP, 0.57, 0.95);
+  const introOrbitAngle = introOrbitT * 1.15 + Math.pow(introOrbitT, 4.2) * 24;
+  const introFadeOut = 1 - easeInOutQuart(seg(introP, 0.86, 1.0));
+  const introTimeTotal = Math.round(introP * 4.8 * 24);
+  const introTimecode = `00:00:0${Math.floor(introTimeTotal / 24)}:${String(introTimeTotal % 24).padStart(2, "0")}`;
+
   return (
     <div
       onMouseMove={handleMouseMove}
       className="min-h-screen w-full relative select-none bg-[#0C0815] text-[#EDECF1]"
     >
+      {/* STARTING CINEMATIC LOADING SEQUENCE */}
+      {!introDone && (
+        <div
+          aria-label="Intro Loading Sequence"
+          style={{ opacity: Number(introFadeOut.toFixed(4)) }}
+          className="fixed inset-0 z-[70] overflow-hidden bg-[#0B0911] text-[#EDECF1] select-none"
+        >
+          {/* Beat 1 & 2: Expanding Center Box + Light Grid Canvas */}
+          <div
+            className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-[#C8C3D6] transition-none pointer-events-none"
+            style={{
+              width:
+                introBoxExpand < 0.01
+                  ? "104px"
+                  : `calc(${lerp(104, 100, introBoxExpand)}px + ${introBoxExpand * 100}vw)`,
+              height:
+                introBoxExpand < 0.01
+                  ? "120px"
+                  : `calc(${lerp(120, 100, introBoxExpand)}px + ${introBoxExpand * 100}vh)`,
+              opacity:
+                introBoxExpand > 0.02 && introLightPhase > 0.01
+                  ? 1
+                  : easeOutExpo(seg(introP, 0.02, 0.1)) * (1 - introDarkPhase),
+            }}
+          />
+
+          {/* Dotted Guide Lines (Expand with easeOutExpo from center box outward) */}
+          {introP < 0.64 && (
+            <div className="absolute inset-0 pointer-events-none">
+              <div
+                className="absolute inset-x-0 border-t border-dashed"
+                style={{
+                  top: `calc(50% - ${lerp(60, 114, introBoxExpand)}px)`,
+                  borderColor: introLightPhase > 0.5 ? "rgba(11,9,17,0.28)" : "rgba(255,255,255,0.24)",
+                }}
+              />
+              <div
+                className="absolute inset-x-0 border-t border-dashed"
+                style={{
+                  top: `calc(50% + ${lerp(60, 114, introBoxExpand)}px)`,
+                  borderColor: introLightPhase > 0.5 ? "rgba(11,9,17,0.28)" : "rgba(255,255,255,0.24)",
+                }}
+              />
+              <div
+                className="absolute inset-y-0 border-l border-dashed"
+                style={{
+                  left: `calc(50% - ${lerp(52, 480, introBoxExpand)}px)`,
+                  borderColor: introLightPhase > 0.5 ? "rgba(11,9,17,0.28)" : "rgba(255,255,255,0.24)",
+                }}
+              />
+              <div
+                className="absolute inset-y-0 border-l border-dashed"
+                style={{
+                  left: `calc(50% + ${lerp(52, 480, introBoxExpand)}px)`,
+                  borderColor: introLightPhase > 0.5 ? "rgba(11,9,17,0.28)" : "rgba(255,255,255,0.24)",
+                }}
+              />
+              {introBoxExpand < 0.45 && (
+                <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center">
+                  <span className="font-mono text-[10px] text-white/65 -mt-44 mb-36 whitespace-nowrap">
+                    Text / Hero &mdash; Satoshi Black
+                  </span>
+                  <span className="font-mono text-[10px] text-white/65 mt-16 whitespace-nowrap">
+                    W 104 &times; H 120
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Light Grid Overlay: True Dotted Outline -> 1-by-1 Letters From Below -> Boom Scale Down -> Rise */}
+          {introLightPhase > 0.01 && (
+            <div
+              className="absolute inset-0 bg-grid-light flex items-center justify-center pointer-events-none"
+              style={{ opacity: introLightPhase }}
+            >
+              <div
+                className="relative flex flex-col items-center justify-center"
+                style={{
+                  transform: `translateY(${-introHelloRise * 150}px) scale(${introHelloBoom.toFixed(4)})`,
+                }}
+              >
+                <span className="self-start font-mono text-[10px] text-black/55 mb-2">
+                  Text / Hello &mdash; Satoshi Black
+                </span>
+
+                <div className="relative flex items-baseline gap-[0.02em] text-[18vw] sm:text-[15vw] md:text-[13vw] font-black uppercase tracking-[-0.04em] leading-[0.86]">
+                  {["H", "E", "L", "L", "O"].map((ch, idx) => {
+                    const letterStart = 0.34 + idx * 0.028;
+                    const letterT = easeOutBack(seg(introP, letterStart, letterStart + 0.075));
+                    return (
+                      <span key={idx} className="relative inline-block overflow-hidden px-[0.01em]">
+                        {/* True Dotted / Dashed SVG Outline behind each letter */}
+                        <svg
+                          viewBox="0 0 120 130"
+                          className="w-[0.78em] h-[0.9em] overflow-visible"
+                          aria-hidden="true"
+                        >
+                          <text
+                            x="60"
+                            y="112"
+                            textAnchor="middle"
+                            fill="none"
+                            stroke="rgba(11,9,17,0.5)"
+                            strokeWidth="2"
+                            strokeDasharray="7 5"
+                            strokeDashoffset={lerp(220, 0, introDottedDraw)}
+                            className="font-black"
+                            style={{ fontSize: "124px", fontWeight: 900 }}
+                          >
+                            {ch}
+                          </text>
+                        </svg>
+                        {/* Solid Letter Rising 1-by-1 From Below to Fill the Dotted Outline */}
+                        <span
+                          aria-hidden="true"
+                          className="absolute inset-0 flex items-center justify-center text-[#0B0911]"
+                          style={{
+                            transform: `translateY(${lerp(115, 0, letterT)}%)`,
+                            opacity: seg(introP, letterStart, letterStart + 0.03),
+                          }}
+                        >
+                          {ch}
+                        </span>
+                      </span>
+                    );
+                  })}
+
+                  {/* Lavender Square Dot Rising Last */}
+                  <span className="relative inline-block overflow-hidden ml-2">
+                    <span
+                      className="w-[0.16em] h-[0.16em] block border border-dashed border-black/45"
+                      style={{ opacity: introDottedDraw }}
+                    />
+                    <span
+                      className="absolute inset-0 bg-[#B4A1FB]"
+                      style={{
+                        transform: `translateY(${lerp(120, 0, easeOutBack(seg(introP, 0.47, 0.52)))}%)`,
+                      }}
+                    />
+                  </span>
+                </div>
+
+                <span className="mt-4 px-2 py-0.5 bg-[#0B0911] text-[#EDECF1] font-mono text-[10px] font-bold tracking-wider">
+                  W 969 &times; H 227
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Beat 4: Dark AI-FIRST Silhouette + Slow-to-Hyper-Fast Orbit + Side Stack Panels */}
+          {introDarkPhase > 0.01 && (
+            <div
+              className="absolute inset-0 bg-grid-dark overflow-hidden"
+              style={{ opacity: introDarkPhase, isolation: "isolate" }}
+            >
+              <div className="absolute top-[calc(var(--frame)+44px)] left-1/2 -translate-x-1/2 z-30 font-mono text-[10px] sm:text-xs tracking-[0.22em] uppercase text-white/80 whitespace-nowrap">
+                SPEEDING UP WITH THE TOOLS
+              </div>
+
+              {/* Left Side Stack Rail */}
+              <div
+                className="hidden md:flex flex-col gap-3 absolute left-[var(--m)] top-1/2 -translate-y-1/2 z-30 pointer-events-none"
+                style={{
+                  opacity: introSidePanels,
+                  transform: `translate(${(1 - introSidePanels) * -48}px, -50%)`,
+                }}
+              >
+                <span className="font-mono text-[10px] text-white/55 tracking-wider">Stack / Main &mdash; 6 tools</span>
+                {[
+                  { id: "aws", label: "AWS BEDROCK", Icon: Cloud },
+                  { id: "langgraph", label: "LANGGRAPH", Icon: Cpu },
+                  { id: "nextjs", label: "NEXT.JS", Icon: Globe },
+                ].map((tool, i) => (
+                  <div
+                    key={tool.id}
+                    className={`w-28 h-28 p-3 flex flex-col items-center justify-between border bg-[#110E19]/90 ${
+                      i === 0 ? "border-white/75" : "border-white/20"
+                    }`}
+                  >
+                    <tool.Icon className="w-8 h-8 text-[#EDECF1] my-auto" />
+                    <span className="font-mono text-[9px] tracking-[0.14em] text-white/75">{tool.label}</span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Right Side Stack Rail */}
+              <div
+                className="hidden md:flex flex-col gap-3 absolute right-[var(--m)] top-1/2 -translate-y-1/2 z-30 pointer-events-none"
+                style={{
+                  opacity: introSidePanels,
+                  transform: `translate(${(1 - introSidePanels) * 48}px, -50%)`,
+                }}
+              >
+                <span className="font-mono text-[10px] text-white/55 tracking-wider text-right">Stack / Main</span>
+                {[
+                  { id: "kotlin", label: "KOTLIN", Icon: Terminal },
+                  { id: "react", label: "REACT", Icon: Layers },
+                  { id: "docker", label: "DOCKER", Icon: Boxes },
+                ].map((tool) => (
+                  <div
+                    key={tool.id}
+                    className="w-28 h-28 p-3 flex flex-col items-center justify-between border border-white/20 bg-[#110E19]/90"
+                  >
+                    <tool.Icon className="w-8 h-8 text-[#EDECF1] my-auto" />
+                    <span className="font-mono text-[9px] tracking-[0.14em] text-white/75">{tool.label}</span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Back-Half Orbiting Cards (Very slow start -> sudden hyper-fast acceleration) */}
+              <div className="absolute inset-0 pointer-events-none z-[5]" style={{ perspective: "1100px" }}>
+                {TOOL_CARDS.map((card) => {
+                  const theta = card.baseAngle + introOrbitAngle;
+                  const z = Math.cos(theta);
+                  if (z >= 0) return null;
+                  const x = Math.sin(theta) * (isMobile ? 38 : 30);
+                  const y = -6 - Math.sin(theta) * 5 + z * 6;
+                  const depthNorm = (z + 1) / 2;
+                  const IconComp = TOOL_ICON_MAP[card.id] || Code2;
+                  return (
+                    <div
+                      key={`intro-back-${card.id}`}
+                      style={{
+                        left: `${(50 + x).toFixed(2)}%`,
+                        top: `${(46 + y).toFixed(2)}%`,
+                        opacity: lerp(0.2, 0.85, depthNorm),
+                        transform: `translate(-50%, -50%) scale(${(lerp(0.55, 0.95, depthNorm) * (isMobile ? 0.8 : 1)).toFixed(3)}) rotateY(${(-Math.sin(theta) * 38).toFixed(2)}deg)`,
+                      }}
+                      className="absolute w-[clamp(66px,6.8vw,106px)] aspect-square p-2 flex flex-col items-center justify-center bg-[#110E19]/90 border border-white/20"
+                    >
+                      <IconComp className="w-7 h-7 md:w-9 md:h-9 text-[#EDECF1]" />
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Rising Light Silhouette */}
+              <div
+                className="absolute bottom-0 left-1/2 z-[8] pointer-events-none"
+                style={{
+                  width: isMobile ? "115vw" : "60vw",
+                  minWidth: "380px",
+                  aspectRatio: "2418 / 2402",
+                  transform: `translate(-50%, ${lerp(105, 14, introSilRise)}%)`,
+                }}
+              >
+                <div className="w-full h-full bg-[#E8E6F0] silhouette-mask" />
+              </div>
+
+              {/* Front-Half Orbiting Cards (Very slow start -> sudden hyper-fast acceleration) */}
+              <div className="absolute inset-0 pointer-events-none z-[10]" style={{ perspective: "1100px" }}>
+                {TOOL_CARDS.map((card) => {
+                  const theta = card.baseAngle + introOrbitAngle;
+                  const z = Math.cos(theta);
+                  if (z < 0) return null;
+                  const x = Math.sin(theta) * (isMobile ? 38 : 30);
+                  const y = -6 - Math.sin(theta) * 5 + z * 6;
+                  const depthNorm = (z + 1) / 2;
+                  const IconComp = TOOL_ICON_MAP[card.id] || Code2;
+                  return (
+                    <div
+                      key={`intro-front-${card.id}`}
+                      style={{
+                        left: `${(50 + x).toFixed(2)}%`,
+                        top: `${(46 + y).toFixed(2)}%`,
+                        opacity: lerp(0.75, 1, depthNorm),
+                        transform: `translate(-50%, -50%) scale(${(lerp(0.75, 1.05, depthNorm) * (isMobile ? 0.8 : 1)).toFixed(3)}) rotateY(${(-Math.sin(theta) * 38).toFixed(2)}deg)`,
+                      }}
+                      className="absolute w-[clamp(66px,6.8vw,106px)] aspect-square p-2 flex flex-col items-center justify-center bg-[#110E19]/95 border border-white/30 shadow-2xl"
+                    >
+                      <IconComp className="w-7 h-7 md:w-9 md:h-9 text-[#EDECF1]" />
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Giant AI-FIRST Typography */}
+              <div
+                className="absolute inset-x-0 bottom-[16vh] z-[12] flex items-center justify-center pointer-events-none px-4"
+                style={{ mixBlendMode: "difference" }}
+              >
+                <h2 className="text-[13vw] md:text-[10.8vw] font-black uppercase tracking-[-0.04em] leading-[0.88] text-[#EDECF1] whitespace-nowrap">
+                  AI-FIRST
+                </h2>
+              </div>
+            </div>
+          )}
+
+          {/* Intro Top HUD + Skip Intro Button */}
+          <div className="fixed top-[calc(var(--frame)+20px)] left-[var(--m)] right-[var(--m)] z-[75] flex items-center justify-between font-mono text-[10px] sm:text-xs tracking-[0.14em] uppercase mix-blend-difference text-white">
+            <span>MJ-2026 / PORTFOLIO V1.0</span>
+            <div className="flex items-center gap-4">
+              <span className="hidden sm:inline">
+                {introDarkPhase > 0.5 ? "06 / 08 — TOOLKIT" : "01 / 08 — HELLO"}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setIntroP(1);
+                  setIntroDone(true);
+                }}
+                className="px-3 py-1.5 border border-white/45 hover:bg-white hover:text-black transition-colors cursor-pointer"
+              >
+                SKIP INTRO &rarr;
+              </button>
+            </div>
+          </div>
+
+          {/* Intro Bottom HUD Timecode */}
+          <div className="fixed bottom-[calc(var(--frame)+16px)] left-[var(--m)] right-[var(--m)] z-[75] pointer-events-none mix-blend-difference text-white">
+            <div className="flex items-center justify-between font-mono text-[10px] sm:text-xs tracking-[0.12em] mb-2 opacity-75">
+              <span className="tabular-nums">{introTimecode}</span>
+              <span>BOM 19.07N 72.87E</span>
+            </div>
+            <div className="w-full h-[1px] bg-white/25 relative">
+              <div
+                className="absolute left-0 top-0 h-[1.5px] bg-[#B4A1FB]"
+                style={{ width: `${Math.max(4, introP * 100)}%` }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* FIXED HUD FRAME & NAVIGATION */}
       <div className="fixed inset-0 pointer-events-none z-40">
         <div
@@ -1156,7 +1791,7 @@ export default function MohitJangidScreen() {
                 if (z >= 0) return null;
 
                 const radiusX = lerp(isMobile ? 38 : 30, isMobile ? 28 : 16.5, toCreative);
-                const yCenter = lerp(isMobile ? -19 : -24, isMobile ? -8 : 4, toCreative);
+                const yCenter = lerp(isMobile ? -19 : -24, isMobile ? -8 : 12, toCreative);
                 const orbitCenterX = isMobile ? 50 + silShiftX : 50 + silShiftX;
                 const x = Math.sin(theta) * radiusX;
                 const y = yCenter - Math.sin(theta) * (isMobile ? 6.5 : 5.5) + z * (isMobile ? 6.5 : 5.5) + card.yOffset * 0.45;
@@ -1326,7 +1961,7 @@ export default function MohitJangidScreen() {
                 if (z < 0) return null;
 
                 const radiusX = lerp(isMobile ? 38 : 30, isMobile ? 28 : 16.5, toCreative);
-                const yCenter = lerp(isMobile ? -19 : -24, isMobile ? -8 : 4, toCreative);
+                const yCenter = lerp(isMobile ? -19 : -24, isMobile ? -8 : 12, toCreative);
                 const orbitCenterX = isMobile ? 50 + silShiftX : 50 + silShiftX;
                 const x = Math.sin(theta) * radiusX;
                 const y = yCenter - Math.sin(theta) * (isMobile ? 6.5 : 5.5) + z * (isMobile ? 6.5 : 5.5) + card.yOffset * 0.45;
@@ -2332,13 +2967,33 @@ export default function MohitJangidScreen() {
                       allowFullScreen
                     />
                   ) : (
-                    <Image
-                      src={selectedCase.img}
-                      alt={`${selectedCase.title} Landing Preview`}
-                      fill
-                      sizes="(max-width: 1024px) 100vw, 58vw"
-                      className="object-contain bg-[#F7F7F8]"
-                    />
+                    <div className="w-full h-full flex flex-col items-center justify-center p-8 sm:p-12 text-center bg-[#F7F7F8] space-y-6">
+                      <div className="w-14 h-14 border border-black/25 bg-white flex items-center justify-center">
+                        <ExternalLink className="w-6 h-6 text-black" />
+                      </div>
+                      <div className="space-y-2.5 max-w-md">
+                        <p className="font-mono text-[10px] font-bold tracking-[0.2em] uppercase text-black/50">
+                          IFRAME PREVIEW RESTRICTED
+                        </p>
+                        <h4 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-black">
+                          Live Preview Unavailable Here
+                        </h4>
+                        <p className="text-sm text-black/70 leading-relaxed">
+                          It is not possible to view <strong className="text-black">{selectedCase.title}</strong> inside an embedded window here. Please open the redirected link directly to explore the live site.
+                        </p>
+                      </div>
+                      {selectedCase.liveUrl && (
+                        <a
+                          href={selectedCase.liveUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="px-6 py-3.5 bg-black text-white font-mono text-xs font-bold tracking-[0.16em] uppercase hover:bg-black/85 transition-colors inline-flex items-center gap-2.5"
+                        >
+                          <span>Open {selectedCase.shortName} Directly</span>
+                          <ArrowUpRight className="w-4 h-4" />
+                        </a>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>
