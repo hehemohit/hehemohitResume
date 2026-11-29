@@ -288,6 +288,134 @@ function smoothstep(edge0: number, edge1: number, x: number) {
   return t * t * (3 - 2 * t);
 }
 
+const ABOUT_DISCIPLINES = [
+  "AGENTIC AI SYSTEMS",
+  "MULTI-AGENT OPS",
+  "P2P MESH NETWORKS",
+  "FULL-STACK PLATFORMS",
+  "CLOUD INFRASTRUCTURE",
+];
+
+const ABOUT_TRACK_ITEMS = [
+  ABOUT_DISCIPLINES[ABOUT_DISCIPLINES.length - 1], // [0] buffer top
+  ...ABOUT_DISCIPLINES,                           // [1..5]
+  ABOUT_DISCIPLINES[0],                           // [6] clone for smooth infinite loop
+  ABOUT_DISCIPLINES[1],                           // [7] buffer bottom
+];
+
+function AboutDisciplinesReel() {
+  const [slot, setSlot] = useState<number>(1);
+  const [transitionEnabled, setTransitionEnabled] = useState<boolean>(true);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setTransitionEnabled(true);
+      setSlot((prev) => prev + 1);
+    }, 2400);
+
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (slot === 6) {
+      // 650ms after the smooth animation to slot 6 finishes, snap back to slot 1 seamlessly
+      const timeout = setTimeout(() => {
+        setTransitionEnabled(false);
+        setSlot(1);
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            setTransitionEnabled(true);
+          });
+        });
+      }, 650);
+      return () => clearTimeout(timeout);
+    }
+  }, [slot]);
+
+  return (
+    <div className="flex items-center gap-4 sm:gap-7 py-2 select-none">
+      <span className="font-mono text-[10px] sm:text-xs font-bold tracking-[0.2em] uppercase text-black/55 shrink-0">
+        I BUILD
+      </span>
+
+      {/* Viewport: 3 lines tall with subtle edge gradient mask */}
+      <div
+        className="relative h-[8.25rem] sm:h-[9.75rem] md:h-[11.25rem] overflow-hidden"
+        style={{
+          WebkitMaskImage:
+            "linear-gradient(to bottom, transparent 0%, black 8%, black 92%, transparent 100%)",
+          maskImage:
+            "linear-gradient(to bottom, transparent 0%, black 8%, black 92%, transparent 100%)",
+        }}
+      >
+        {/* Kinetic Sliding Track */}
+        <div
+          className="flex flex-col will-change-transform"
+          style={{
+            transform: `translateY(-${(slot - 1) * (100 / ABOUT_TRACK_ITEMS.length)}%)`,
+            transition: transitionEnabled
+              ? "transform 650ms cubic-bezier(0.16, 1, 0.3, 1)"
+              : "none",
+          }}
+        >
+          {ABOUT_TRACK_ITEMS.map((item, idx) => {
+            const isActive = idx === slot;
+            return (
+              <div
+                key={idx}
+                className="h-[2.75rem] sm:h-[3.25rem] md:h-[3.75rem] flex items-center"
+              >
+                <div className="relative inline-flex items-center px-3 sm:px-4 py-1">
+                  {/* Technical Viewfinder Corner Brackets on the Active Slot */}
+                  <span
+                    className={`absolute top-0 left-0 w-2.5 h-2.5 border-t-2 border-l-2 border-black transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                      isActive ? "opacity-100 scale-100" : "opacity-0 scale-75 pointer-events-none"
+                    }`}
+                  />
+                  <span
+                    className={`absolute top-0 right-0 w-2.5 h-2.5 border-t-2 border-r-2 border-black transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                      isActive ? "opacity-100 scale-100" : "opacity-0 scale-75 pointer-events-none"
+                    }`}
+                  />
+                  <span
+                    className={`absolute bottom-0 left-0 w-2.5 h-2.5 border-b-2 border-l-2 border-black transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                      isActive ? "opacity-100 scale-100" : "opacity-0 scale-75 pointer-events-none"
+                    }`}
+                  />
+                  <span
+                    className={`absolute bottom-0 right-0 w-2.5 h-2.5 border-b-2 border-r-2 border-black transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                      isActive ? "opacity-100 scale-100" : "opacity-0 scale-75 pointer-events-none"
+                    }`}
+                  />
+                  {/* Technical Crosshair Tick on bottom-right */}
+                  <span
+                    className={`absolute -bottom-2.5 right-0 font-mono text-[9px] text-black/40 font-bold select-none transition-opacity duration-300 ${
+                      isActive ? "opacity-100" : "opacity-0 pointer-events-none"
+                    }`}
+                  >
+                    +
+                  </span>
+
+                  {/* Discipline Title */}
+                  <span
+                    className={`text-lg sm:text-2xl md:text-3xl lg:text-[2.1rem] font-black uppercase tracking-tight whitespace-nowrap leading-none text-black transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                      isActive
+                        ? "opacity-100 scale-100"
+                        : "opacity-30 scale-[0.96] blur-[0.3px]"
+                    }`}
+                  >
+                    {item}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function MohitJangidScreen() {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const workRef = useRef<HTMLElement | null>(null);
@@ -633,7 +761,7 @@ export default function MohitJangidScreen() {
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
-      const baseSpeed = hoveredTool ? 0.04 : 0.22;
+      const baseSpeed = hoveredTool ? 0.05 : 0.42;
       // Exponentially damp wheel impulse back to 0
       wheelVelRef.current *= Math.pow(0.08, dt);
       if (Math.abs(wheelVelRef.current) < 0.002) wheelVelRef.current = 0;
@@ -2624,36 +2752,138 @@ export default function MohitJangidScreen() {
       </section>
 
       {/* ===================================================================== */}
-      {/* 6. EDUCATION & LEADERSHIP (White Background + Black Ink)              */}
+      {/* 7. ABOUT ME SECTION (Dotted Portrait Slot + Reel, White Grid)         */}
       {/* ===================================================================== */}
-      <section id="about" className="relative z-30 py-20 px-[var(--m)] border-t border-black/15 bg-white text-black">
-        <div className="w-full grid grid-cols-1 md:grid-cols-2 gap-10">
-          <div className="p-8 bg-[#F7F7F8] border border-black/15 space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-mono tracking-widest text-black/60 uppercase">06 / Education</span>
-              <GraduationCap className="w-7 h-7 text-black/75" />
+      <section
+        id="about"
+        className="relative z-30 min-h-screen flex flex-col justify-center py-16 md:py-20 px-[var(--m)] border-t border-black/15 bg-white text-black"
+        style={{
+          backgroundImage:
+            "linear-gradient(to right, rgba(0,0,0,0.045) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,0,0,0.045) 1px, transparent 1px)",
+          backgroundSize: "40px 40px",
+        }}
+      >
+        <div className="w-full space-y-16">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center min-h-[calc(100svh-9rem)]">
+            {/* LEFT COLUMN: Headline, Rotating "I BUILD" Reel & Highlighted Bio */}
+            <div className="lg:col-span-7 space-y-8 md:space-y-10">
+              <div className="space-y-6">
+                <div className="inline-flex items-center gap-3 text-[11px] font-mono tracking-[0.14em] uppercase">
+                  <span className="px-1.5 py-0.5 border border-black/30 text-black">07</span>
+                  <span className="text-black/60">About</span>
+                </div>
+
+                <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-[-0.03em] leading-[1.08] text-black max-w-2xl">
+                  Hi, I&apos;m Mohit. An engineer from Mumbai who treats AI as a systems partner, not a shortcut.
+                </h2>
+              </div>
+
+              {/* Rotating "I BUILD" Kinetic Reel with Crop Brackets */}
+              <AboutDisciplinesReel />
+
+              {/* Editorial Bio with Highlighted Inline Callouts */}
+              <p className="text-sm sm:text-base md:text-lg text-black/75 leading-[1.8] max-w-2xl">
+                I&apos;m Mohit, building systems at{" "}
+                <span className="px-1.5 py-0.5 bg-black text-white font-semibold">AI speed</span>. Some call this the
+                automation era, others the age of orchestration. What I do know:{" "}
+                <span className="px-1.5 py-0.5 bg-black text-white font-semibold">
+                  the stack has never moved this fast
+                </span>
+                . Agents reason, meshes self-heal, and software ships in hours. I trained in computer engineering,
+                then multi-agent AI arrived. To replace craft? Maybe.{" "}
+                <span className="px-1.5 py-0.5 bg-black text-white font-semibold">To amplify it? Yes.</span> So I
+                build with it, and I ship faster and deeper. But in an artificial world, the rare thing is{" "}
+                <span className="px-1.5 py-0.5 bg-black text-white font-semibold">systems rigor</span>. That&apos;s
+                what production needs.{" "}
+                <span className="px-1.5 py-0.5 bg-black text-white font-semibold">I build both.</span>
+              </p>
             </div>
-            <h3 className="text-2xl md:text-3xl font-black tracking-tight">Universal College of Engineering</h3>
-            <p className="text-xs font-mono text-black/55 uppercase tracking-wider">
-              University of Mumbai &middot; Graduation: May 2027
-            </p>
-            <p className="text-sm md:text-base text-black/80">
-              Bachelor of Engineering (B.E.) in Computer Engineering &mdash; Current CGPA: <strong className="text-black">8.35 / 10</strong>
-            </p>
+
+            {/* RIGHT COLUMN: Dotted-Line Portrait & Hover Video Slot */}
+            <div className="lg:col-span-5 w-full max-w-[440px] sm:max-w-[500px] xl:max-w-[560px] lg:ml-auto space-y-2.5">
+              <div className="flex items-center justify-between font-mono text-[11px] tracking-[0.1em] text-black/65">
+                <span className="px-2 py-0.5 bg-[#F4F4F5] border border-black/15 text-black font-medium">
+                  Mohit Jangid / Portrait
+                </span>
+                <span>Mumbai, IN</span>
+              </div>
+
+              <div
+                className="group relative aspect-[859/1024] w-full max-h-[76vh] bg-white border border-dashed border-black/35 overflow-hidden"
+                style={{
+                  backgroundImage:
+                    "linear-gradient(to right, rgba(0,0,0,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,0,0,0.06) 1px, transparent 1px)",
+                  backgroundSize: "28px 28px",
+                }}
+              >
+                {/* Portrait Image (Transparent Cutout over White Grid) */}
+                <Image
+                  src="/mohit-portrait.png"
+                  alt="Mohit Jangid Portrait"
+                  fill
+                  sizes="(max-width: 640px) 440px, (max-width: 1280px) 500px, 560px"
+                  className="object-contain object-bottom z-10 transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]"
+                />
+
+                {/* 4 Corner Crop Squares */}
+                <span className="absolute -top-1 -left-1 w-2 h-2 bg-black border border-white z-20" />
+                <span className="absolute -top-1 -right-1 w-2 h-2 bg-black border border-white z-20" />
+                <span className="absolute -bottom-1 -left-1 w-2 h-2 bg-black border border-white z-20" />
+                <span className="absolute -bottom-1 -right-1 w-2 h-2 bg-black border border-white z-20" />
+
+                {/* Internal Dotted Guide Lines */}
+                <div className="absolute inset-x-0 top-1/3 border-t border-dashed border-black/15 pointer-events-none z-0" />
+                <div className="absolute inset-x-0 top-2/3 border-t border-dashed border-black/15 pointer-events-none z-0" />
+                <div className="absolute inset-y-0 left-1/3 border-l border-dashed border-black/15 pointer-events-none z-0" />
+                <div className="absolute inset-y-0 left-2/3 border-l border-dashed border-black/15 pointer-events-none z-0" />
+
+                {/* Subtle Dotted Hover Preview Layer */}
+                <div
+                  className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none z-20"
+                  style={{
+                    backgroundImage: "radial-gradient(rgba(11,9,17,0.18) 1px, transparent 1px)",
+                    backgroundSize: "10px 10px",
+                  }}
+                />
+              </div>
+
+              <div className="flex justify-center pt-1">
+                <span className="bg-black/5 border border-black/15 px-2.5 py-0.5 font-mono text-[10px] tracking-[0.1em] text-black/75">
+                  859 &times; 1024
+                </span>
+              </div>
+            </div>
           </div>
 
-          <div className="p-8 bg-[#F7F7F8] border border-black/15 space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-mono tracking-widest text-black/60 uppercase">07 / Leadership</span>
-              <Trophy className="w-7 h-7 text-black/75" />
+          {/* Education & Leadership Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pt-6 border-t border-black/10">
+            <div className="p-8 bg-[#F7F7F8] border border-black/15 space-y-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-mono tracking-widest text-black/60 uppercase">07A / Education</span>
+                <GraduationCap className="w-7 h-7 text-black/75" />
+              </div>
+              <h3 className="text-2xl md:text-3xl font-black tracking-tight">Universal College of Engineering</h3>
+              <p className="text-xs font-mono text-black/55 uppercase tracking-wider">
+                University of Mumbai &middot; Graduation: May 2027
+              </p>
+              <p className="text-sm md:text-base text-black/80">
+                Bachelor of Engineering (B.E.) in Computer Engineering &mdash; Current CGPA: <strong className="text-black">8.35 / 10</strong>
+              </p>
             </div>
-            <h3 className="text-2xl md:text-3xl font-black tracking-tight">Sports Head &mdash; Students&apos; Council</h3>
-            <p className="text-xs font-mono text-black/55 uppercase tracking-wider">
-              AURORA Fest (UCOE) &middot; 1,000+ Students
-            </p>
-            <p className="text-sm md:text-base text-black/80">
-              Led organization of the annual Sports Fest managing a core team for 1,000+ students; secured 1st position &amp; 8 intercollegiate medals including Volleyball.
-            </p>
+
+            <div className="p-8 bg-[#F7F7F8] border border-black/15 space-y-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-mono tracking-widest text-black/60 uppercase">07B / Leadership</span>
+                <Trophy className="w-7 h-7 text-black/75" />
+              </div>
+              <h3 className="text-2xl md:text-3xl font-black tracking-tight">Sports Head &mdash; Students&apos; Council</h3>
+              <p className="text-xs font-mono text-black/55 uppercase tracking-wider">
+                AURORA Fest (UCOE) &middot; 1,000+ Students
+              </p>
+              <p className="text-sm md:text-base text-black/80">
+                Led organization of the annual Sports Fest managing a core team for 1,000+ students; secured 1st position &amp; 8 intercollegiate medals including Volleyball.
+              </p>
+            </div>
           </div>
         </div>
       </section>
