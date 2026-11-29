@@ -1,26 +1,203 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('/fonts/JetBrainsMono-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('/fonts/JetBrainsMono-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('/fonts/JetBrainsMono-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Satoshi';
+  src: url('/fonts/Satoshi-Black.woff2') format('woff2');
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Satoshi';
+  src: url('/fonts/Satoshi-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Satoshi';
+  src: url('/fonts/Satoshi-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Satoshi';
+  src: url('/fonts/Satoshi-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Satoshi';
+  src: url('/fonts/Satoshi-Light.woff2') format('woff2');
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --night-edge: #0C0815;
+  --night: #140C23;
+  --void: #040306;
+  --canvas: #EDECF1;
+  --silhouette: #E8E6F0;
+  --ink: #0B0911;
+  --lavender: #B4A1FB;
+  --mute: #A4A2A9;
+  --frame: clamp(12px, 2.08vw, 36px);
+  --m: max(5vw, 24px);
+  --font-display: 'Satoshi', 'Helvetica Neue', Arial, sans-serif;
+  --font-mono-face: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-sans: var(--font-display);
+  --font-mono: var(--font-mono-face);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-display);
+  background-color: var(--night-edge);
+  color: var(--canvas);
+  letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.mono, .font-mono {
+  font-family: var(--font-mono-face);
+}
+
+/* Architectural 7.5vw Grid Background - Dark (matches diegogomes.nl) */
+.bg-grid-dark {
+  background-color: #0C0815;
+  background-image: 
+    radial-gradient(ellipse 75% 65% at 50% 48%, rgba(28, 16, 52, 0.55) 0%, transparent 72%),
+    linear-gradient(to right, rgba(237, 236, 241, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(237, 236, 241, 0.06) 1px, transparent 1px);
+  background-size: 100% 100%, 7.5vw 7.5vw, 7.5vw 7.5vw;
+  background-position: 0 0, center top, center top;
+}
+
+/* Architectural 7.5vw Grid Background - Light */
+.bg-grid-light {
+  background-color: #EDECF1;
+  background-image: 
+    linear-gradient(to right, rgba(11, 9, 17, 0.065) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(11, 9, 17, 0.065) 1px, transparent 1px);
+  background-size: 7.5vw 7.5vw, 7.5vw 7.5vw;
+  background-position: center top, center top;
+}
+
+/* Technical Rulers */
+.ruler-top {
+  background: repeating-linear-gradient(
+    to right,
+    rgba(237, 236, 241, 0.22) 0px,
+    rgba(237, 236, 241, 0.22) 1px,
+    transparent 1px,
+    transparent 24px
+  );
+}
+
+.ruler-top-light {
+  background: repeating-linear-gradient(
+    to right,
+    rgba(11, 9, 17, 0.2) 0px,
+    rgba(11, 9, 17, 0.2) 1px,
+    transparent 1px,
+    transparent 24px
+  );
+}
+
+.ruler-left {
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(237, 236, 241, 0.22) 0px,
+    rgba(237, 236, 241, 0.22) 1px,
+    transparent 1px,
+    transparent 24px
+  );
+}
+
+.ruler-left-light {
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(11, 9, 17, 0.2) 0px,
+    rgba(11, 9, 17, 0.2) 1px,
+    transparent 1px,
+    transparent 24px
+  );
+}
+
+/* Mask for silhouette */
+.silhouette-mask {
+  -webkit-mask-image: url('/sil-alpha.png');
+  mask-image: url('/sil-alpha.png');
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center bottom;
+  mask-position: center bottom;
+}
+
+/* Difference blend for typography */
+.blend-difference {
+  mix-blend-mode: difference;
+}
+
+/* Stepped staircase wipe keyframes */
+@keyframes staircaseIn {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0%);
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #0C0815;
+}
+::-webkit-scrollbar-thumb {
+  background: #231C35;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #B4A1FB;
 }
