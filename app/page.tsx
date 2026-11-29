@@ -643,24 +643,33 @@ export default function MohitJangidScreen() {
   const toPortal = smoothstep(0.52, 0.78, scrollP);
   const toDesigner = smoothstep(0.68, 0.84, scrollP);
 
-  const silShiftX =
-    scrollP < 0.55
-      ? lerp(0, 18, toCreative)
-      : lerp(18, 0, smoothstep(0.55, 0.75, scrollP));
+  const silShiftX = isMobile
+    ? scrollP < 0.55
+      ? lerp(22, 24, toCreative)
+      : lerp(24, 16, smoothstep(0.55, 0.75, scrollP))
+    : scrollP < 0.55
+    ? lerp(0, 18, toCreative)
+    : lerp(18, 0, smoothstep(0.55, 0.75, scrollP));
 
-  const silShiftY =
-    scrollP < 0.55
-      ? lerp(14, 24, toCreative)
-      : lerp(24, 14, smoothstep(0.55, 0.78, scrollP));
+  const silShiftY = isMobile
+    ? scrollP < 0.55
+      ? lerp(6, 10, toCreative)
+      : lerp(10, 6, smoothstep(0.55, 0.78, scrollP))
+    : scrollP < 0.55
+    ? lerp(14, 24, toCreative)
+    : lerp(24, 14, smoothstep(0.55, 0.78, scrollP));
 
-  const silScale =
-    scrollP < 0.55
-      ? lerp(1, 0.58, toCreative)
-      : lerp(0.58, 1.02, smoothstep(0.55, 0.78, scrollP));
+  const silScale = isMobile
+    ? scrollP < 0.55
+      ? lerp(1, 0.86, toCreative)
+      : lerp(0.86, 1.04, smoothstep(0.55, 0.78, scrollP))
+    : scrollP < 0.55
+    ? lerp(1, 0.58, toCreative)
+    : lerp(0.58, 1.02, smoothstep(0.55, 0.78, scrollP));
 
   const portalRadius = lerp(0, 145, toPortal);
   const portalCenterX = 50 + silShiftX;
-  const portalCenterY = 54 + (silShiftY - 14) * 0.8;
+  const portalCenterY = isMobile ? 48 + (silShiftY - 6) * 0.8 : 54 + (silShiftY - 14) * 0.8;
 
   const identityOpacity = 1 - smoothstep(0.16, 0.28, scrollP);
   const creativeOpacity = smoothstep(0.22, 0.34, scrollP) * (1 - smoothstep(0.54, 0.68, scrollP));
@@ -1143,13 +1152,14 @@ export default function MohitJangidScreen() {
                 const z = Math.cos(theta);
                 if (z >= 0) return null;
 
-                const radiusX = lerp(isMobile ? 38 : 30, isMobile ? 22 : 16.5, toCreative);
-                const yCenter = lerp(isMobile ? -22 : -24, 4, toCreative);
+                const radiusX = lerp(isMobile ? 38 : 30, isMobile ? 28 : 16.5, toCreative);
+                const yCenter = lerp(isMobile ? -19 : -24, isMobile ? -8 : 4, toCreative);
+                const orbitCenterX = isMobile ? 50 + silShiftX : 50 + silShiftX;
                 const x = Math.sin(theta) * radiusX;
-                const y = yCenter - Math.sin(theta) * (isMobile ? 7.5 : 5.5) + z * (isMobile ? 7 : 5.5) + card.yOffset * 0.45;
+                const y = yCenter - Math.sin(theta) * (isMobile ? 6.5 : 5.5) + z * (isMobile ? 6.5 : 5.5) + card.yOffset * 0.45;
                 const depthNorm = (z + 1) / 2;
                 const backT = Math.min(1, Math.max(0, -z)); // 0 at sides -> 1 at deepest point behind head
-                const scale = lerp(0.54, 1.02, depthNorm) * lerp(1, 0.56, toCreative) * (isMobile ? 0.8 : 1);
+                const scale = lerp(0.54, 1.02, depthNorm) * lerp(1, 0.56, toCreative) * (isMobile ? 0.78 : 1);
                 const rotY = -Math.sin(theta) * 38;
                 const rotX = -z * 6;
                 const rotZ = Math.sin(theta) * 4;
@@ -1162,7 +1172,7 @@ export default function MohitJangidScreen() {
                   <div
                     key={`back-${card.id}`}
                     style={{
-                      left: `calc(${(50 + silShiftX + x).toFixed(3)}% + ${offsetX.toFixed(1)}px)`,
+                      left: `calc(${(orbitCenterX + x).toFixed(3)}% + ${offsetX.toFixed(1)}px)`,
                       top: `calc(${(50 + y).toFixed(3)}% + ${offsetY.toFixed(1)}px)`,
                       opacity: Number(backOpacity.toFixed(4)),
                       filter: `blur(${backBlur.toFixed(2)}px)`,
@@ -1199,8 +1209,8 @@ export default function MohitJangidScreen() {
             <div
               className="absolute bottom-0 left-1/2 z-[8] pointer-events-none"
               style={{
-                width: "63vw",
-                minWidth: "min(90vw, 460px)",
+                width: isMobile ? "135vw" : "63vw",
+                minWidth: isMobile ? "460px" : "460px",
                 aspectRatio: "2418 / 2402",
                 transform: `translate(calc(-50% + ${silShiftX}vw), ${silShiftY}%) scale(${silScale}) translate(${mousePos.normX * -14}px, ${mousePos.normY * -6}px)`,
               }}
@@ -1295,10 +1305,10 @@ export default function MohitJangidScreen() {
               </div>
             )}
 
-            {/* FRONT-HALF ORBITING CARDS */}
+            {/* FRONT-HALF ORBITING CARDS (z-[10]: in front of silhouette z-[8], behind giant text z-[12]) */}
             {mounted && (
             <div
-              className="absolute inset-0 pointer-events-none z-20"
+              className="absolute inset-0 pointer-events-none z-[10]"
               style={{
                 perspective: "1100px",
                 opacity: Number((1 - smoothstep(0.48, 0.65, scrollP)).toFixed(4)),
@@ -1309,13 +1319,14 @@ export default function MohitJangidScreen() {
                 const z = Math.cos(theta);
                 if (z < 0) return null;
 
-                const radiusX = lerp(isMobile ? 38 : 30, isMobile ? 22 : 16.5, toCreative);
-                const yCenter = lerp(isMobile ? -22 : -24, 4, toCreative);
+                const radiusX = lerp(isMobile ? 38 : 30, isMobile ? 28 : 16.5, toCreative);
+                const yCenter = lerp(isMobile ? -19 : -24, isMobile ? -8 : 4, toCreative);
+                const orbitCenterX = isMobile ? 50 + silShiftX : 50 + silShiftX;
                 const x = Math.sin(theta) * radiusX;
-                const y = yCenter - Math.sin(theta) * (isMobile ? 7.5 : 5.5) + z * (isMobile ? 7 : 5.5) + card.yOffset * 0.45;
+                const y = yCenter - Math.sin(theta) * (isMobile ? 6.5 : 5.5) + z * (isMobile ? 6.5 : 5.5) + card.yOffset * 0.45;
                 const depthNorm = (z + 1) / 2;
                 const isHovered = hoveredTool === card.id;
-                const scale = lerp(0.54, 1.04, depthNorm) * lerp(1, 0.56, toCreative) * (isMobile ? 0.8 : 1);
+                const scale = lerp(0.54, 1.04, depthNorm) * lerp(1, 0.56, toCreative) * (isMobile ? 0.78 : 1);
                 const rotY = -Math.sin(theta) * 38;
                 const rotX = -z * 6;
                 const rotZ = Math.sin(theta) * 4;
@@ -1331,7 +1342,7 @@ export default function MohitJangidScreen() {
                     }}
                     onMouseLeave={() => setHoveredTool(null)}
                     style={{
-                      left: `calc(${(50 + silShiftX + x).toFixed(3)}% + ${offsetX.toFixed(1)}px)`,
+                      left: `calc(${(orbitCenterX + x).toFixed(3)}% + ${offsetX.toFixed(1)}px)`,
                       top: `calc(${(50 + y).toFixed(3)}% + ${offsetY.toFixed(1)}px)`,
                       opacity: isHovered ? 1 : Number(lerp(0.75, 1, depthNorm).toFixed(4)),
                       zIndex: isHovered ? 50 : Math.round(depthNorm * 20),
@@ -1387,10 +1398,7 @@ export default function MohitJangidScreen() {
               className="absolute bottom-[calc(var(--frame)+56px)] left-[var(--m)] right-[var(--m)] z-30 flex flex-col md:flex-row md:items-end justify-between gap-4 md:gap-6"
               style={{ opacity: 1 - smoothstep(0.12, 0.28, scrollP) }}
             >
-              <p
-                className="text-sm sm:text-base md:text-lg font-medium leading-snug text-white max-w-md"
-                style={{ mixBlendMode: "difference" }}
-              >
+              <p className="text-sm sm:text-base md:text-lg font-medium leading-snug text-[#0B0911] bg-white/85 md:bg-transparent backdrop-blur-md md:backdrop-blur-none px-3.5 py-2.5 md:p-0 border border-black/15 md:border-0 max-w-md">
                 I engineer agentic AI systems, full-stack
                 <br className="hidden sm:inline" />{" "}
                 platforms &amp; offline mesh networks.
@@ -1445,8 +1453,8 @@ export default function MohitJangidScreen() {
                 <div
                   className="absolute bottom-0 left-1/2 pointer-events-none"
                   style={{
-                    width: "63vw",
-                    minWidth: "min(90vw, 460px)",
+                    width: isMobile ? "135vw" : "63vw",
+                    minWidth: "460px",
                     aspectRatio: "2418 / 2402",
                     transform: `translate(calc(-50% + ${silShiftX}vw), ${silShiftY}%) scale(${silScale}) translate(${mousePos.normX * -14}px, ${mousePos.normY * -6}px)`,
                   }}
@@ -1468,16 +1476,16 @@ export default function MohitJangidScreen() {
               </div>
 
               <div
-                className="absolute top-[calc(var(--frame)+84px)] left-[var(--m)] right-[var(--m)] z-30 flex justify-between items-start"
+                className="absolute top-[calc(var(--frame)+72px)] md:top-[calc(var(--frame)+84px)] left-[var(--m)] right-[var(--m)] z-30 flex flex-col md:flex-row justify-between items-start gap-5"
                 style={{ opacity: designerOpacity }}
               >
                 <div className="space-y-0.5 text-[#EDECF1]">
-                  <p className="text-2xl md:text-3xl font-bold tracking-tight leading-tight">Built with systems rigor.</p>
-                  <p className="text-2xl md:text-3xl font-bold tracking-tight leading-tight">Scaled with agents.</p>
+                  <p className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight leading-tight">Built with systems rigor.</p>
+                  <p className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight leading-tight">Scaled with agents.</p>
                 </div>
-                <ul className="text-right space-y-2 font-mono text-[clamp(12px,0.85vw,14px)] tracking-[0.12em] uppercase font-medium text-[#EDECF1]">
+                <ul className="text-left md:text-right space-y-1.5 md:space-y-2 font-mono text-[11px] sm:text-[clamp(12px,0.85vw,14px)] tracking-[0.12em] uppercase font-medium text-[#EDECF1]">
                   {["Agentic AI", "Full-Stack Web", "AWS & Cloud", "Android P2P Mesh", "Multi-Agent Ops"].map((item) => (
-                    <li key={item} className="flex items-center justify-end gap-2.5">
+                    <li key={item} className="flex items-center justify-start md:justify-end gap-2.5">
                       <span className="w-1.5 h-1.5 bg-[#B4A1FB]" />
                       <span>{item}</span>
                     </li>
