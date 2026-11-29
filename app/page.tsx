@@ -1144,7 +1144,10 @@ export default function MohitJangidScreen() {
               className="absolute inset-0 pointer-events-none z-[5]"
               style={{
                 perspective: "1100px",
-                opacity: Number((1 - smoothstep(0.48, 0.65, scrollP)).toFixed(4)),
+                opacity: isMobile
+                  ? Number((1 - smoothstep(0.14, 0.26, scrollP)).toFixed(4))
+                  : Number((1 - smoothstep(0.48, 0.65, scrollP)).toFixed(4)),
+                transform: isMobile ? `translateY(${(-smoothstep(0.14, 0.26, scrollP) * 28).toFixed(1)}px)` : undefined,
               }}
             >
               {TOOL_CARDS.map((card) => {
@@ -1311,7 +1314,10 @@ export default function MohitJangidScreen() {
               className="absolute inset-0 pointer-events-none z-[10]"
               style={{
                 perspective: "1100px",
-                opacity: Number((1 - smoothstep(0.48, 0.65, scrollP)).toFixed(4)),
+                opacity: isMobile
+                  ? Number((1 - smoothstep(0.14, 0.26, scrollP)).toFixed(4))
+                  : Number((1 - smoothstep(0.48, 0.65, scrollP)).toFixed(4)),
+                transform: isMobile ? `translateY(${(-smoothstep(0.14, 0.26, scrollP) * 28).toFixed(1)}px)` : undefined,
               }}
             >
               {TOOL_CARDS.map((card) => {
