@@ -33,6 +33,7 @@ import {
   AlertCircle,
   LayoutGrid,
   Rows3,
+  Menu,
 } from "lucide-react";
 
 const EMAILJS_SERVICE_ID = process.env.NEXT_PUBLIC_EMAILJS_SERVICE_ID || "";
@@ -306,6 +307,8 @@ export default function MohitJangidScreen() {
   const [wipePhase, setWipePhase] = useState<"idle" | "enter" | "exit">("idle");
   const [wipeDark, setWipeDark] = useState<boolean>(true);
   const [navVisible, setNavVisible] = useState<boolean>(true);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
+  const [isMobile, setIsMobile] = useState<boolean>(false);
   const [activeSection, setActiveSection] = useState<string>("HOME");
   const [projectView, setProjectView] = useState<"cards" | "showcase">("cards");
   const [projectCategory, setProjectCategory] = useState<string>("ALL PROJECTS");
@@ -321,6 +324,10 @@ export default function MohitJangidScreen() {
 
   useEffect(() => {
     setMounted(true);
+    const checkMobile = () => setIsMobile(window.innerWidth < 768);
+    checkMobile();
+    window.addEventListener("resize", checkMobile, { passive: true });
+    return () => window.removeEventListener("resize", checkMobile);
   }, []);
 
   // Wheel impulse: scrolling down accelerates forward, scrolling up reverses rotation in opposite direction
@@ -948,8 +955,99 @@ export default function MohitJangidScreen() {
             </span>
             <span className="hidden sm:inline">{soundEnabled ? "Sound On" : "Sound Off"}</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            aria-label={mobileMenuOpen ? "Close Menu" : "Open Menu"}
+            className="md:hidden flex items-center justify-center p-1.5 border border-white/40 cursor-pointer"
+          >
+            {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+          </button>
         </div>
       </header>
+
+      {/* MOBILE NAVIGATION DRAWER (Animated slide + staggered items) */}
+      <div
+        aria-hidden={!mobileMenuOpen}
+        className={`md:hidden fixed inset-0 z-50 bg-[#0C0815]/95 backdrop-blur-xl text-[#EDECF1] flex flex-col justify-between p-6 pt-20 pb-10 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          mobileMenuOpen
+            ? "translate-y-0 opacity-100 pointer-events-auto"
+            : "-translate-y-full opacity-0 pointer-events-none"
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-label="Close Menu"
+          className="absolute top-6 right-6 p-2 border border-white/25 text-white cursor-pointer hover:bg-white hover:text-black transition-colors"
+        >
+          <X className="w-5 h-5" />
+        </button>
+
+        <div className="space-y-2">
+          <p className="font-mono text-[10px] tracking-[0.28em] text-white/45 uppercase mb-4">
+            NAVIGATION // {activeSection}
+          </p>
+          <nav className="flex flex-col gap-3">
+            {[
+              { label: "HOME", type: "stage" as const, progress: 0 },
+              { label: "AI ENGINEER", type: "stage" as const, progress: 0.85 },
+              { label: "PROJECTS", type: "section" as const, id: "work", tag: "04 // PROJECTS" },
+              { label: "EXPERIENCE", type: "section" as const, id: "experience", tag: "05 // EXPERIENCE" },
+              { label: "SKILLS", type: "section" as const, id: "services", tag: "06 // TECHNICAL STACK" },
+              { label: "ABOUT", type: "section" as const, id: "about", tag: "07 // EDUCATION & LEADERSHIP" },
+              { label: "CONTACT", type: "section" as const, id: "contact", tag: "08 // CONTACT" },
+            ].map((item, idx) => {
+              const isActive = activeSection === item.label;
+              return (
+                <button
+                  key={item.label}
+                  type="button"
+                  style={{
+                    transitionDelay: mobileMenuOpen ? `${70 + idx * 45}ms` : "0ms",
+                  }}
+                  onClick={(e) => {
+                    setMobileMenuOpen(false);
+                    if (item.type === "stage") {
+                      playSound(500);
+                      scrollToStageProgress(item.progress);
+                    } else {
+                      navigateWithSegway(e, item.id, item.tag);
+                    }
+                  }}
+                  className={`flex items-center justify-between py-2.5 border-b border-white/10 text-left font-black text-2xl uppercase tracking-tight cursor-pointer transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                    mobileMenuOpen ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
+                  } ${isActive ? "text-[#B4A1FB]" : "text-white"}`}
+                >
+                  <span>{item.label}</span>
+                  <span className="font-mono text-xs text-white/45">0{idx + 1}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div
+          style={{ transitionDelay: mobileMenuOpen ? "380ms" : "0ms" }}
+          className={`flex items-center justify-between pt-6 border-t border-white/15 font-mono text-xs tracking-[0.14em] transition-all duration-500 ${
+            mobileMenuOpen ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
+          }`}
+        >
+          <a href="https://github.com/hehemohit" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-white/80 hover:text-white">
+            <Github className="w-4 h-4" />
+            <span>GITHUB</span>
+          </a>
+          <a href="https://www.linkedin.com/in/mohit-jangid-a54762346/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-white/80 hover:text-white">
+            <Linkedin className="w-4 h-4" />
+            <span>LINKEDIN</span>
+          </a>
+          <a href="https://drive.google.com/file/d/1TDBcqDduiIlJQHeEDacC26IsZyi0A4qT/view?usp=sharing" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-white/80 hover:text-white">
+            <FileText className="w-4 h-4" />
+            <span>RESUME</span>
+          </a>
+        </div>
+      </div>
 
       {/* STEPPED STAIRCASE SEGWAY WIPE (Persistent columns for smooth enter -> exit transitions) */}
       <div
@@ -1045,13 +1143,13 @@ export default function MohitJangidScreen() {
                 const z = Math.cos(theta);
                 if (z >= 0) return null;
 
-                const radiusX = lerp(30, 16.5, toCreative);
-                const yCenter = lerp(-24, 4, toCreative);
+                const radiusX = lerp(isMobile ? 38 : 30, isMobile ? 22 : 16.5, toCreative);
+                const yCenter = lerp(isMobile ? -22 : -24, 4, toCreative);
                 const x = Math.sin(theta) * radiusX;
-                const y = yCenter - Math.sin(theta) * 5.5 + z * 5.5 + card.yOffset * 0.45;
+                const y = yCenter - Math.sin(theta) * (isMobile ? 7.5 : 5.5) + z * (isMobile ? 7 : 5.5) + card.yOffset * 0.45;
                 const depthNorm = (z + 1) / 2;
                 const backT = Math.min(1, Math.max(0, -z)); // 0 at sides -> 1 at deepest point behind head
-                const scale = lerp(0.54, 1.02, depthNorm) * lerp(1, 0.56, toCreative);
+                const scale = lerp(0.54, 1.02, depthNorm) * lerp(1, 0.56, toCreative) * (isMobile ? 0.8 : 1);
                 const rotY = -Math.sin(theta) * 38;
                 const rotX = -z * 6;
                 const rotZ = Math.sin(theta) * 4;
@@ -1073,23 +1171,23 @@ export default function MohitJangidScreen() {
                         (rotY + mousePos.normX * 6).toFixed(3)
                       }deg) rotateX(${(rotX - mousePos.normY * 4).toFixed(3)}deg) rotateZ(${rotZ.toFixed(2)}deg)`,
                     }}
-                    className="absolute w-[clamp(82px,6.8vw,118px)] aspect-square p-2 flex flex-col justify-between bg-[#110E19]/95 border border-white/20 shadow-[0_20px_40px_rgba(0,0,0,0.55)]"
+                    className="absolute w-[clamp(62px,7vw,118px)] aspect-square p-1.5 md:p-2 flex flex-col justify-between bg-[#110E19]/95 border border-white/20 shadow-[0_20px_40px_rgba(0,0,0,0.55)]"
                   >
                     <div className="flex items-center justify-between text-[8px] font-mono text-white/45">
-                      <span>{card.fig}</span>
-                      <span className="w-1.5 h-1.5 bg-[#B4A1FB]" />
+                      <span className="hidden md:inline">{card.fig}</span>
+                      <span className="w-1.5 h-1.5 bg-[#B4A1FB] ml-auto md:ml-0" />
                     </div>
                     <div className="flex items-center justify-center my-auto text-[#EDECF1]">
                       {(() => {
                         const IconComp = TOOL_ICON_MAP[card.id] || Code2;
-                        return <IconComp className="w-8 h-8 md:w-10 md:h-10 text-[#EDECF1]" />;
+                        return <IconComp className="w-6 h-6 md:w-9 md:h-9 text-[#EDECF1]" />;
                       })()}
                     </div>
                     <div className="flex items-end justify-between">
-                      <span className="text-[11px] font-bold tracking-tight text-[#EDECF1] w-full text-center">
+                      <span className="text-[9px] md:text-[11px] font-bold tracking-tight text-[#EDECF1] w-full text-center truncate">
                         {card.name}
                       </span>
-                      <span className="text-[8px] font-mono text-white/40 shrink-0">{card.index}</span>
+                      <span className="hidden md:inline text-[8px] font-mono text-white/40 shrink-0">{card.index}</span>
                     </div>
                   </div>
                 );
@@ -1102,7 +1200,7 @@ export default function MohitJangidScreen() {
               className="absolute bottom-0 left-1/2 z-[8] pointer-events-none"
               style={{
                 width: "63vw",
-                minWidth: "460px",
+                minWidth: "min(90vw, 460px)",
                 aspectRatio: "2418 / 2402",
                 transform: `translate(calc(-50% + ${silShiftX}vw), ${silShiftY}%) scale(${silScale}) translate(${mousePos.normX * -14}px, ${mousePos.normY * -6}px)`,
               }}
@@ -1211,13 +1309,13 @@ export default function MohitJangidScreen() {
                 const z = Math.cos(theta);
                 if (z < 0) return null;
 
-                const radiusX = lerp(30, 16.5, toCreative);
-                const yCenter = lerp(-24, 4, toCreative);
+                const radiusX = lerp(isMobile ? 38 : 30, isMobile ? 22 : 16.5, toCreative);
+                const yCenter = lerp(isMobile ? -22 : -24, 4, toCreative);
                 const x = Math.sin(theta) * radiusX;
-                const y = yCenter - Math.sin(theta) * 5.5 + z * 5.5 + card.yOffset * 0.45;
+                const y = yCenter - Math.sin(theta) * (isMobile ? 7.5 : 5.5) + z * (isMobile ? 7 : 5.5) + card.yOffset * 0.45;
                 const depthNorm = (z + 1) / 2;
                 const isHovered = hoveredTool === card.id;
-                const scale = lerp(0.54, 1.04, depthNorm) * lerp(1, 0.56, toCreative);
+                const scale = lerp(0.54, 1.04, depthNorm) * lerp(1, 0.56, toCreative) * (isMobile ? 0.8 : 1);
                 const rotY = -Math.sin(theta) * 38;
                 const rotX = -z * 6;
                 const rotZ = Math.sin(theta) * 4;
@@ -1241,7 +1339,7 @@ export default function MohitJangidScreen() {
                         (rotY + mousePos.normX * 8).toFixed(3)
                       }deg) rotateX(${(rotX - mousePos.normY * 6).toFixed(3)}deg) rotateZ(${rotZ.toFixed(2)}deg)`,
                     }}
-                    className={`pointer-events-auto absolute w-[clamp(82px,6.8vw,118px)] aspect-square p-2 flex flex-col justify-between cursor-pointer border transition-colors duration-200 ${
+                    className={`pointer-events-auto absolute w-[clamp(62px,7vw,118px)] aspect-square p-1.5 md:p-2 flex flex-col justify-between cursor-pointer border transition-colors duration-200 ${
                       isHovered
                         ? "bg-[#171226] border-[#EDECF1]/80 shadow-[0_18px_45px_rgba(0,0,0,0.7)]"
                         : "bg-[#110E19]/95 border-white/20 shadow-[0_20px_40px_rgba(0,0,0,0.55)]"
@@ -1261,22 +1359,22 @@ export default function MohitJangidScreen() {
                     )}
 
                     <div className="flex items-center justify-between text-[8px] font-mono text-white/45">
-                      <span>{card.fig}</span>
-                      <span className="w-1.5 h-1.5 bg-[#B4A1FB]" />
+                      <span className="hidden md:inline">{card.fig}</span>
+                      <span className="w-1.5 h-1.5 bg-[#B4A1FB] ml-auto md:ml-0" />
                     </div>
 
                     <div className="flex items-center justify-center my-auto text-[#EDECF1]">
                       {(() => {
                         const IconComp = TOOL_ICON_MAP[card.id] || Code2;
-                        return <IconComp className="w-8 h-8 md:w-10 md:h-10 text-[#EDECF1]" />;
+                        return <IconComp className="w-6 h-6 md:w-9 md:h-9 text-[#EDECF1]" />;
                       })()}
                     </div>
 
                     <div className="flex items-end justify-between">
-                      <span className="text-[11px] font-bold tracking-tight text-[#EDECF1] w-full text-center">
+                      <span className="text-[9px] md:text-[11px] font-bold tracking-tight text-[#EDECF1] w-full text-center truncate">
                         {card.name}
                       </span>
-                      <span className="text-[8px] font-mono text-white/40 shrink-0">{card.index}</span>
+                      <span className="hidden md:inline text-[8px] font-mono text-white/40 shrink-0">{card.index}</span>
                     </div>
                   </div>
                 );
@@ -1286,20 +1384,23 @@ export default function MohitJangidScreen() {
 
             {/* Bottom Tagline & CTA Buttons */}
             <div
-              className="absolute bottom-[calc(var(--frame)+56px)] left-[var(--m)] right-[var(--m)] z-30 flex flex-col md:flex-row md:items-end justify-between gap-6"
+              className="absolute bottom-[calc(var(--frame)+56px)] left-[var(--m)] right-[var(--m)] z-30 flex flex-col md:flex-row md:items-end justify-between gap-4 md:gap-6"
               style={{ opacity: 1 - smoothstep(0.12, 0.28, scrollP) }}
             >
-              <p className="text-base md:text-lg font-medium leading-snug text-[#0B0911] max-w-md">
+              <p
+                className="text-sm sm:text-base md:text-lg font-medium leading-snug text-white max-w-md"
+                style={{ mixBlendMode: "difference" }}
+              >
                 I engineer agentic AI systems, full-stack
-                <br />
+                <br className="hidden sm:inline" />{" "}
                 platforms &amp; offline mesh networks.
               </p>
 
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
                 <a
                   href="#work"
                   onClick={(e) => navigateWithSegway(e, "work", "04 // SELECTED WORK")}
-                  className="px-5 py-3 bg-[#0B0911] text-[#EDECF1] font-mono text-[clamp(12px,0.82vw,14px)] uppercase tracking-[0.1em] font-semibold hover:bg-black transition-colors flex items-center gap-2.5"
+                  className="px-4 sm:px-5 py-3 bg-[#0B0911] text-[#EDECF1] border border-white/20 md:border-transparent font-mono text-[11px] sm:text-[clamp(12px,0.82vw,14px)] uppercase tracking-[0.1em] font-semibold hover:bg-black transition-colors flex items-center gap-2 whitespace-nowrap"
                 >
                   <span>See the work</span>
                   <ArrowDown className="w-4 h-4" />
@@ -1310,7 +1411,7 @@ export default function MohitJangidScreen() {
                   target="_blank"
                   rel="noreferrer"
                   onClick={() => playSound(640)}
-                  className="px-5 py-3 border border-black/25 bg-white/40 backdrop-blur-sm text-[#0B0911] font-mono text-[clamp(12px,0.82vw,14px)] uppercase tracking-[0.1em] hover:border-black/60 transition-colors flex items-center gap-2.5 cursor-pointer"
+                  className="px-4 sm:px-5 py-3 border border-black/25 bg-white/90 backdrop-blur-sm text-[#0B0911] font-mono text-[11px] sm:text-[clamp(12px,0.82vw,14px)] uppercase tracking-[0.1em] hover:border-black/60 transition-colors flex items-center gap-2 whitespace-nowrap cursor-pointer"
                 >
                   <Github className="w-4 h-4" />
                   <span>GitHub Profile</span>
@@ -1345,7 +1446,7 @@ export default function MohitJangidScreen() {
                   className="absolute bottom-0 left-1/2 pointer-events-none"
                   style={{
                     width: "63vw",
-                    minWidth: "460px",
+                    minWidth: "min(90vw, 460px)",
                     aspectRatio: "2418 / 2402",
                     transform: `translate(calc(-50% + ${silShiftX}vw), ${silShiftY}%) scale(${silScale}) translate(${mousePos.normX * -14}px, ${mousePos.normY * -6}px)`,
                   }}
@@ -1387,23 +1488,19 @@ export default function MohitJangidScreen() {
           )}
 
           {/* BOTTOM HUD BAR */}
-          <div className="fixed bottom-[calc(var(--frame)+16px)] left-[var(--m)] right-[var(--m)] z-50 pointer-events-none">
-            <div
-              className={`flex items-center justify-between text-[clamp(11px,0.82vw,13px)] font-mono tracking-[0.12em] mb-2 transition-colors duration-300 ${
-                isLightHud ? "text-black/65" : "text-white/65"
-              }`}
-            >
-              <div className="flex items-center gap-6">
+          <div className="fixed bottom-[calc(var(--frame)+16px)] left-[var(--m)] right-[var(--m)] z-50 pointer-events-none mix-blend-difference text-white">
+            <div className="flex items-center justify-between text-[10px] sm:text-[clamp(11px,0.82vw,13px)] font-mono tracking-[0.12em] mb-2 opacity-80">
+              <div className="flex items-center gap-3 sm:gap-6">
                 <span className="tabular-nums font-medium">{formattedTimecode}</span>
                 <span>{chapterText}</span>
               </div>
               <div className="flex items-center gap-6">
-                <span>BOM 19.07N 72.87E</span>
+                <span className="hidden xs:inline sm:inline">BOM 19.07N 72.87E</span>
               </div>
             </div>
-            <div className={`w-full h-[1px] relative ${isLightHud ? "bg-black/15" : "bg-white/15"}`}>
+            <div className="w-full h-[1px] relative bg-white/25">
               <div
-                className={`absolute left-0 top-0 h-[1.5px] ${isLightHud ? "bg-[#0B0911]" : "bg-[#EDECF1]"}`}
+                className="absolute left-0 top-0 h-[1.5px] bg-white"
                 style={{ width: `${Math.max(8, scrollP * 100)}%` }}
               />
             </div>
@@ -2181,12 +2278,12 @@ export default function MohitJangidScreen() {
 
             {/* Split Content: Left = Window Preview | Right = Project Info */}
             <div
-              className={`flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 transition-opacity duration-300 delay-150 ${
+              className={`flex-1 min-h-0 overflow-y-auto lg:overflow-hidden grid grid-cols-1 lg:grid-cols-12 transition-opacity duration-300 delay-150 ${
                 modalExpanded ? "opacity-100" : "opacity-0"
               }`}
             >
               {/* LEFT SIDE: Browser Window Preview */}
-              <div className="lg:col-span-7 flex flex-col min-h-[340px] lg:h-full bg-[#F4F4F5] border-b lg:border-b-0 lg:border-r border-black/15">
+              <div className="lg:col-span-7 flex flex-col min-h-[260px] sm:min-h-[340px] lg:h-full bg-[#F4F4F5] border-b lg:border-b-0 lg:border-r border-black/15">
                 <div className="flex-none flex items-center justify-between gap-4 px-4 py-2.5 bg-[#FAFAFA] border-b border-black/15 font-mono text-[11px] text-black/65">
                   <div className="flex items-center gap-3 min-w-0">
                     <span className="flex items-center gap-1.5 shrink-0">
