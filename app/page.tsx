@@ -2766,7 +2766,7 @@ export default function MohitJangidScreen() {
         <div className="w-full space-y-16">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center min-h-[calc(100svh-9rem)]">
             {/* LEFT COLUMN: Headline, Rotating "I BUILD" Reel & Highlighted Bio */}
-            <div className="lg:col-span-7 space-y-8 md:space-y-10">
+            <div className="order-2 lg:order-1 lg:col-span-7 space-y-8 md:space-y-10">
               <div className="space-y-6">
                 <div className="inline-flex items-center gap-3 text-[11px] font-mono tracking-[0.14em] uppercase">
                   <span className="px-1.5 py-0.5 border border-black/30 text-black">07</span>
@@ -2800,7 +2800,7 @@ export default function MohitJangidScreen() {
             </div>
 
             {/* RIGHT COLUMN: Dotted-Line Portrait & Hover Video Slot */}
-            <div className="lg:col-span-5 w-full max-w-[440px] sm:max-w-[500px] xl:max-w-[560px] lg:ml-auto space-y-2.5">
+            <div className="order-1 lg:order-2 lg:col-span-5 w-full max-w-[440px] sm:max-w-[500px] xl:max-w-[560px] mx-auto lg:mx-0 lg:ml-auto space-y-2.5">
               <div className="flex items-center justify-between font-mono text-[11px] tracking-[0.1em] text-black/65">
                 <span className="px-2 py-0.5 bg-[#F4F4F5] border border-black/15 text-black font-medium">
                   Mohit Jangid / Portrait
