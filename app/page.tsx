@@ -456,6 +456,15 @@ export default function MohitJangidScreen() {
   const segwayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wheelVelRef = useRef<number>(0);
   const lastScrollYRef = useRef<number>(0);
+  const haloTouchRef = useRef<{
+    active: boolean;
+    startX: number;
+    startY: number;
+    lastX: number;
+    lastTime: number;
+    axis: "x" | "y" | null;
+    velocity: number;
+  }>({ active: false, startX: 0, startY: 0, lastX: 0, lastTime: 0, axis: null, velocity: 0 });
 
   useEffect(() => {
     setMounted(true);
@@ -762,11 +771,13 @@ export default function MohitJangidScreen() {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const baseSpeed = hoveredTool ? 0.05 : 0.42;
-      // Exponentially damp wheel impulse back to 0
-      wheelVelRef.current *= Math.pow(0.08, dt);
-      if (Math.abs(wheelVelRef.current) < 0.002) wheelVelRef.current = 0;
+      if (haloTouchRef.current.axis !== "x") {
+        // Exponentially damp wheel / swipe impulse back to 0
+        wheelVelRef.current *= Math.pow(0.08, dt);
+        if (Math.abs(wheelVelRef.current) < 0.002) wheelVelRef.current = 0;
 
-      setOrbitAngle((prev) => prev + dt * (baseSpeed + wheelVelRef.current));
+        setOrbitAngle((prev) => prev + dt * (baseSpeed + wheelVelRef.current));
+      }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -1863,7 +1874,64 @@ export default function MohitJangidScreen() {
       {/* SCROLL-DRIVEN PINNED HERO STAGE                                       */}
       {/* ===================================================================== */}
       <section ref={stageRef} id="top" className="relative z-10 h-[420vh] w-full">
-        <div className="sticky top-0 h-screen w-full overflow-hidden">
+        <div
+          className="sticky top-0 h-screen w-full overflow-hidden touch-pan-y"
+          onTouchStart={(e) => {
+            const touch = e.touches[0];
+            if (!touch) return;
+            haloTouchRef.current = {
+              active: true,
+              startX: touch.clientX,
+              startY: touch.clientY,
+              lastX: touch.clientX,
+              lastTime: performance.now(),
+              axis: null,
+              velocity: 0,
+            };
+          }}
+          onTouchMove={(e) => {
+            const state = haloTouchRef.current;
+            const touch = e.touches[0];
+            if (!state.active || !touch) return;
+
+            const x = touch.clientX;
+            const y = touch.clientY;
+            const totalDx = x - state.startX;
+            const totalDy = y - state.startY;
+
+            if (!state.axis) {
+              if (Math.abs(totalDx) < 6 && Math.abs(totalDy) < 6) return;
+              state.axis = Math.abs(totalDx) >= Math.abs(totalDy) ? "x" : "y";
+            }
+
+            if (state.axis === "y") return;
+
+            const now = performance.now();
+            const dx = x - state.lastX;
+            const dt = Math.max(0.008, (now - state.lastTime) / 1000);
+            const deltaAngle = dx * 0.011;
+
+            setOrbitAngle((prev) => prev + deltaAngle);
+            const instantVel = deltaAngle / dt;
+            state.velocity = Math.max(-7, Math.min(7, state.velocity * 0.4 + instantVel * 0.6));
+            wheelVelRef.current = state.velocity;
+
+            state.lastX = x;
+            state.lastTime = now;
+          }}
+          onTouchEnd={() => {
+            const state = haloTouchRef.current;
+            if (state.axis === "x" && Math.abs(state.velocity) > 0.25) {
+              wheelVelRef.current = state.velocity;
+            }
+            haloTouchRef.current.active = false;
+            haloTouchRef.current.axis = null;
+          }}
+          onTouchCancel={() => {
+            haloTouchRef.current.active = false;
+            haloTouchRef.current.axis = null;
+          }}
+        >
           {/* LAYER 1: LIGHT LANDING STAGE (I'M MOHIT JANGID -> NEXT GEN ENGINEER) */}
           <div className="absolute inset-0 bg-grid-light overflow-hidden">
             {/* Sub-nav row */}
